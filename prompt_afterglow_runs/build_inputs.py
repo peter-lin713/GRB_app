@@ -136,7 +136,10 @@ def crosswalk(keys):
     return pd.DataFrame(rows).set_index('key')
 
 
-def substitute_peakflux(d, cw, label):
+def substitute_peakflux(d, cw, label, method='separate'):
+    # method: scipy theilslopes intercept. 'separate' (scipy's default, used by runs
+    # 2/5/7/8/9/14) is median(y) - m*median(x); 'joint' is median(y - m*x), which
+    # puts the line through the median residual.
     pf = cw.pflx_comp_phtflux.reindex(d.index)
     pfe = cw.pflx_comp_phtflux_error.reindex(d.index)
     ok = (pf > 0) & np.isfinite(pf)
@@ -144,10 +147,10 @@ def substitute_peakflux(d, cw, label):
     xe = (pfe[ok] / (pf[ok] * np.log(10))).fillna(MIN_ERR).clip(lower=MIN_ERR)
     both = ok & d.log10PeakFlux.notna()
     xs, ys = np.log10(pf[both]).values, d.loc[both, 'log10PeakFlux'].values
-    m, b, lo, hi = theilslopes(ys, xs)
+    m, b, lo, hi = theilslopes(ys, xs, method=method)
     sigma_int = np.median(np.abs(ys - (m * xs + b))) * 1.4826
     rng = np.random.default_rng(2000)
-    boot = np.array([theilslopes(ys[ix], xs[ix])[:2]
+    boot = np.array([theilslopes(ys[ix], xs[ix], method=method)[:2]
                      for ix in (rng.integers(0, len(xs), len(xs)) for _ in range(N_BOOT))])
     rng = np.random.default_rng(42)
     xp = x.values[None, :] + rng.standard_normal((N_BOOT, len(x))) * xe.values[None, :]

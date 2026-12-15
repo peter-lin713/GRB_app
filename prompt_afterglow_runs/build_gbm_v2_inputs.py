@@ -10,6 +10,7 @@ gbmpf2     Dainotti's scheme: GRBs in both Swift and GBM get GBM's measured peak
            Swift peak flux, so the transfer branch fills 0 rows -- reported below.
 gbmpf2cal  Old run-5 method on the corrected matches: Theil-Sen-calibrated GBM
            value (bootstrap median, build_inputs.substitute_peakflux) on the overlap.
+gbmpf2cal_joint  Same, with the intercept through the median residual (run 18).
 gbmpf2_epeak0 / _epeakmice
            gbmpf2 + log10 GBM E_peak (flnc_comp_epeak, Spencer's quality filter);
            missing -> 0 or NA for MICE.
@@ -36,7 +37,7 @@ def dainotti_peakflux(d, cw, label):
     out = d.copy()
     out.loc[both, 'log10PeakFlux'] = np.log10(v[both])
     out.loc[both, 'log10PeakFluxErr'] = (e[both] / (v[both] * LN10)).fillna(MIN_ERR).clip(lower=MIN_ERR)
-    m, b, _, _ = theilslopes(d.log10PeakFlux[both], np.log10(v[both]))
+    m, b, _, _ = theilslopes(d.log10PeakFlux[both], np.log10(v[both]), method='joint')
     if gonly.any():
         out.loc[gonly, 'log10PeakFlux'] = m * np.log10(v[gonly]) + b
         res = d.log10PeakFlux[both] - (m * np.log10(v[both]) + b)
@@ -67,6 +68,8 @@ def main():
     cal_cw = pd.DataFrame({'pflx_comp_phtflux': cw.flux_1024, 'pflx_comp_phtflux_error': cw.flux_1024_error})
     substitute_peakflux(bases['theilsen'], cal_cw, 'theilsen calibrated').to_csv(
         os.path.join(DATA, 'superlearner_training_theilsen_errcut_relative_gbmpf2cal.csv'))
+    substitute_peakflux(bases['theilsen'], cal_cw, 'theilsen calibrated, joint intercept', method='joint').to_csv(
+        os.path.join(DATA, 'superlearner_training_theilsen_errcut_relative_gbmpf2cal_joint.csv'))
 
     base = pd.read_csv(os.path.join(DATA, 'superlearner_training_theilsen_errcut_relative_gbmpf2.csv'), index_col=0)
     ep = cw.flnc_comp_epeak.reindex(base.index)
